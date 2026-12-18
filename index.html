@@ -4722,5 +4722,186 @@ window.AstralEngine = (function () {
 })();
 
 </script>
+  <!-- ================= 网页内嵌二维码卡片 ================= -->
+<style>
+  #qr-fab {
+    position: fixed;
+    right: 16px;
+    bottom: 18px;
+    z-index: 2147483000;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(8, 28, 42, 0.82);
+    border: 1px solid rgba(160, 230, 210, 0.6);
+    color: #e6fff7;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  }
+  #qr-panel {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2147483001;
+    width: 230px;
+    background: rgba(255, 252, 246, 0.96);
+    border: 1px solid rgba(255, 215, 140, 0.85);
+    border-radius: 20px;
+    padding: 14px 14px 12px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+    text-align: center;
+    font-family: 'Segoe UI', 'Noto Sans CJK SC', system-ui, sans-serif;
+    transition: opacity .25s, transform .25s;
+  }
+  #qr-panel.hidden {
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+  }
+  #qr-panel .qr-title {
+    font-size: 13px;
+    color: #8a4b1e;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  #qrcodeBox {
+    width: 190px;
+    height: 190px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 6px;
+  }
+  #qrcodeBox img, #qrcodeBox canvas {
+    max-width: 100%;
+    max-height: 100%;
+  }
+  #qr-panel .qr-tip {
+    font-size: 11px;
+    color: #7a5b3e;
+    margin-top: 8px;
+    line-height: 1.4;
+  }
+  #qr-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #qr-actions button {
+    flex: 1;
+    border: none;
+    border-radius: 10px;
+    padding: 6px 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  #qr-copy {
+    background: #ffe3b8;
+    color: #7a4212;
+  }
+  #qr-close {
+    background: #e9eef0;
+    color: #334;
+  }
+</style>
+
+<button id="qr-fab">📱 分享二维码</button>
+
+<div id="qr-panel">
+  <div class="qr-title">微信扫码查看圣诞树</div>
+  <div id="qrcodeBox"></div>
+  <div class="qr-tip">电脑端可直接手机扫码<br>手机端可长按二维码保存分享</div>
+  <div id="qr-actions">
+    <button id="qr-copy">复制链接</button>
+    <button id="qr-close">收起</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // 你的网站地址
+  var TARGET_URL = 'https://yayin0803.github.io/-/';
+
+  var panel = document.getElementById('qr-panel');
+  var box = document.getElementById('qrcodeBox');
+  var fab = document.getElementById('qr-fab');
+
+  function isMobile() {
+    return window.innerWidth < 768;
+  }
+
+  if (isMobile()) {
+    fab.style.display = 'flex';
+    panel.classList.add('hidden');
+  } else {
+    fab.style.display = 'none';
+    panel.classList.remove('hidden');
+  }
+
+  fab.addEventListener('click', function () {
+    panel.classList.toggle('hidden');
+  });
+
+  document.getElementById('qr-close').addEventListener('click', function () {
+    panel.classList.add('hidden');
+  });
+
+  document.getElementById('qr-copy').addEventListener('click', function () {
+    var btn = this;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(TARGET_URL).then(function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制链接'; }, 1500);
+      });
+    } else {
+      var input = document.createElement('input');
+      input.value = TARGET_URL;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      btn.textContent = '已复制';
+      setTimeout(function () { btn.textContent = '复制链接'; }, 1500);
+    }
+  });
+
+  function renderFallbackImg() {
+    box.innerHTML = '';
+    var img = document.createElement('img');
+    img.alt = '二维码';
+    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=' + encodeURIComponent(TARGET_URL);
+    box.appendChild(img);
+  }
+
+  var script = document.createElement('script');
+  script.src = 'https://cdn.bootcdn.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+  script.onload = function () {
+    try {
+      box.innerHTML = '';
+      new QRCode(box, {
+        text: TARGET_URL,
+        width: 180,
+        height: 180,
+        colorDark: '#0b2a32',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } catch (e) {
+      renderFallbackImg();
+    }
+  };
+  script.onerror = renderFallbackImg;
+  document.head.appendChild(script);
+})();
+</script>
 </body>
 </html>
