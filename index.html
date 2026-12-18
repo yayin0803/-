@@ -4722,158 +4722,181 @@ window.AstralEngine = (function () {
 })();
 
 </script>
-<!-- ================= 纯本地二维码卡片（无外部请求） ================= -->
+<!-- ================= 黑屏前页 + 居中二维码（纯本地生成） ================= -->
 <style>
-  #qr-fab {
+  #qr-splash {
     position: fixed;
-    right: 16px;
-    bottom: 18px;
-    z-index: 2147483000;
-    display: none;
+    inset: 0;
+    z-index: 2147483647;
+    background: #000000;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    background: rgba(8, 28, 42, 0.85);
-    border: 1px solid rgba(160, 230, 210, 0.65);
-    color: #e6fff7;
-    padding: 8px 14px;
-    border-radius: 999px;
-    font-size: 13px;
+    justify-content: center;
     cursor: pointer;
-    backdrop-filter: blur(8px);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
-  }
-  #qr-panel {
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    z-index: 2147483001;
-    width: 230px;
-    background: rgba(255, 252, 246, 0.97);
-    border: 1px solid rgba(255, 215, 140, 0.85);
-    border-radius: 20px;
-    padding: 14px 14px 12px;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-    text-align: center;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.65s ease, visibility 0.65s ease;
     font-family: 'Segoe UI', 'Noto Sans CJK SC', system-ui, sans-serif;
-    transition: opacity .25s, transform .25s;
+    -webkit-tap-highlight-color: transparent;
   }
-  #qr-panel.hidden {
+  #qr-splash.fade-out {
     opacity: 0;
-    transform: translateY(14px);
+    visibility: hidden;
     pointer-events: none;
   }
-  #qr-panel .qr-title {
-    font-size: 13px;
-    color: #8a4b1e;
-    font-weight: 700;
-    margin-bottom: 8px;
-    letter-spacing: 1px;
+  .qr-splash-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    text-align: center;
   }
-  #qrcodeBox {
-    width: 190px;
-    height: 190px;
-    margin: 0 auto;
-    background: #fff;
-    border-radius: 12px;
+  .qr-splash-tag {
+    font-size: 12px;
+    letter-spacing: 5px;
+    color: rgba(210, 245, 235, 0.75);
+    margin-bottom: 18px;
+  }
+  #qr-splash-box {
+    width: min(68vw, 248px);
+    height: min(68vw, 248px);
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 12px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 0 42px rgba(110, 255, 200, 0.28), 0 0 0 1px rgba(255,255,255,0.12);
     overflow: hidden;
-    padding: 4px;
   }
-  /* 强制覆盖 astral-noel 可能存在的全局 canvas/img 样式 */
-  #qrcodeBox img,
-  #qrcodeBox canvas,
-  #qrcodeBox svg {
+  #qr-splash-box img,
+  #qr-splash-box canvas,
+  #qr-splash-box svg {
     display: block !important;
     position: static !important;
-    width: 176px !important;
-    height: 176px !important;
-    max-width: 176px !important;
-    max-height: 176px !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
     opacity: 1 !important;
     visibility: visible !important;
     inset: auto !important;
     z-index: 10 !important;
     pointer-events: auto !important;
     image-rendering: pixelated;
-    background: #fff;
+    background: #ffffff;
   }
-  #qr-panel .qr-tip {
-    font-size: 11px;
-    color: #7a5b3e;
-    margin-top: 8px;
-    line-height: 1.4;
+  .qr-splash-title {
+    margin-top: 22px;
+    font-size: 15px;
+    color: #eafff8;
+    letter-spacing: 1px;
+    text-shadow: 0 0 14px rgba(90, 255, 200, 0.55);
   }
-  #qr-actions {
-    display: flex;
-    gap: 8px;
+  .qr-splash-hint {
     margin-top: 10px;
+    font-size: 12px;
+    color: rgba(190, 230, 220, 0.68);
+    letter-spacing: 2px;
+    animation: qrHintPulse 2.2s ease-in-out infinite;
   }
-  #qr-actions button {
-    flex: 1;
-    border: none;
-    border-radius: 10px;
-    padding: 6px 8px;
+  @keyframes qrHintPulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+
+  /* 进入后右上角的小二维码按钮 */
+  #qr-fab {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 2147483000;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(8, 28, 42, 0.78);
+    border: 1px solid rgba(160, 230, 210, 0.55);
+    color: #e6fff7;
+    padding: 7px 13px;
+    border-radius: 999px;
     font-size: 12px;
     cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    -webkit-tap-highlight-color: transparent;
   }
-  #qr-copy { background: #ffe3b8; color: #7a4212; }
-  #qr-close { background: #e9eef0; color: #334; }
 </style>
 
-<button id="qr-fab">📱 分享二维码</button>
-
-<div id="qr-panel">
-  <div class="qr-title">微信扫码查看圣诞树</div>
-  <div id="qrcodeBox"></div>
-  <div class="qr-tip">电脑端可直接手机扫码<br>手机端可长按二维码保存分享</div>
-  <div id="qr-actions">
-    <button id="qr-copy">复制链接</button>
-    <button id="qr-close">收起</button>
+<div id="qr-splash">
+  <div class="qr-splash-card">
+    <div class="qr-splash-tag">MERRY CHRISTMAS</div>
+    <div id="qr-splash-box"></div>
+    <div class="qr-splash-title">微信扫码 · 分享这份圣诞祝福</div>
+    <div class="qr-splash-hint">轻触屏幕进入极光圣诞树</div>
   </div>
 </div>
 
+<button id="qr-fab">📱 二维码</button>
+
 <script>
 (function () {
+  // 你的网站地址
   var TARGET_URL = 'https://yayin0803.github.io/-/';
 
-  var panel = document.getElementById('qr-panel');
-  var box = document.getElementById('qrcodeBox');
-  var fab = document.getElementById('qr-fab');
+  // 自动进入黑屏时长（毫秒）。0 = 不自动进入，必须点击黑屏进入；
+  // 如果希望 3 秒后自动进入，可改成 3000
+  var AUTO_ENTER_MS = 0;
 
-  function isMobile() { return window.innerWidth < 768; }
-  if (isMobile()) {
-    fab.style.display = 'flex';
-    panel.classList.add('hidden');
-  } else {
-    fab.style.display = 'none';
-    panel.classList.remove('hidden');
+  var splash = document.getElementById('qr-splash');
+  var box = document.getElementById('qr-splash-box');
+  var fab = document.getElementById('qr-fab');
+  var entered = false;
+  var autoTimer = null;
+
+  function enterTree(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (autoTimer) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+    if (!entered) {
+      entered = true;
+      setTimeout(function () {
+        splash.classList.add('fade-out');
+        fab.style.display = 'flex';
+      }, 360);
+    } else {
+      splash.classList.add('fade-out');
+      fab.style.display = 'flex';
+    }
   }
 
-  fab.addEventListener('click', function () { panel.classList.toggle('hidden'); });
-  document.getElementById('qr-close').addEventListener('click', function () { panel.classList.add('hidden'); });
-
-  document.getElementById('qr-copy').addEventListener('click', function () {
-    var btn = this;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(TARGET_URL).then(function () {
-        btn.textContent = '已复制';
-        setTimeout(function () { btn.textContent = '复制链接'; }, 1500);
-      });
-    } else {
-      var input = document.createElement('input');
-      input.value = TARGET_URL;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      document.body.removeChild(input);
-      btn.textContent = '已复制';
-      setTimeout(function () { btn.textContent = '复制链接'; }, 1500);
-    }
+  // 阻止事件穿透到底层画布
+  ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (evt) {
+    splash.addEventListener(evt, function (e) {
+      e.stopPropagation();
+      if (evt === 'click') {
+        enterTree(e);
+      }
+    }, { passive: false });
   });
 
-  // ================= 纯本地 QR 生成器（不请求任何外部网络） =================
+  fab.addEventListener('click', function (e) {
+    e.stopPropagation();
+    fab.style.display = 'none';
+    splash.classList.remove('fade-out');
+  });
+
+  if (AUTO_ENTER_MS > 0) {
+    autoTimer = setTimeout(function () {
+      enterTree();
+    }, AUTO_ENTER_MS);
+  }
+
+  // ================= 纯本地 QR 生成器（不请求外部网络） =================
   function generateQR(text) {
     var bytes = [];
     for (var i = 0; i < text.length; i++) {
@@ -4883,7 +4906,6 @@ window.AstralEngine = (function () {
       else bytes.push(224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63));
     }
 
-    // 版本 1~5（ECC L），足够容纳普通网址
     var CAP = [0, 17, 32, 53, 78, 106];
     var VER = [
       null,
@@ -4932,13 +4954,12 @@ window.AstralEngine = (function () {
       return res;
     }
 
-    // 数据位
     var bits = [];
     function pushBits(val, len) {
       for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
     }
-    pushBits(4, 4);              // 字节模式
-    pushBits(bytes.length, 8);   // 长度
+    pushBits(4, 4);
+    pushBits(bytes.length, 8);
     for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
     var maxBits = v.data * 8;
     for (var i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
@@ -4958,7 +4979,6 @@ window.AstralEngine = (function () {
     var ecc = rsCompute(codewords, v.ecc);
     var all = codewords.concat(ecc);
 
-    // 矩阵初始化
     var mod = new Uint8Array(size * size);
     var isFunc = new Uint8Array(size * size);
     function setFunc(px, py, dark) {
@@ -4967,7 +4987,6 @@ window.AstralEngine = (function () {
       isFunc[py * size + px] = 1;
     }
 
-    // 定位图形
     function finder(x0, y0) {
       for (var dy = -1; dy <= 7; dy++) {
         for (var dx = -1; dx <= 7; dx++) {
@@ -4981,13 +5000,11 @@ window.AstralEngine = (function () {
     }
     finder(0, 0); finder(size - 7, 0); finder(0, size - 7);
 
-    // 时序图形
     for (var i = 8; i < size - 8; i++) {
       setFunc(i, 6, i % 2 === 0);
       setFunc(6, i, i % 2 === 0);
     }
 
-    // 对齐图形
     var alignPos = [null, [], [6, 18], [6, 22], [6, 26], [6, 30]];
     var apos = alignPos[ver];
     for (var ai = 0; ai < apos.length; ai++) {
@@ -5003,7 +5020,6 @@ window.AstralEngine = (function () {
       }
     }
 
-    // 暗模块与格式区预留
     setFunc(8, size - 8, true);
     for (var i = 0; i <= 5; i++) { isFunc[i * size + 8] = 1; isFunc[8 * size + i] = 1; }
     isFunc[7 * size + 8] = 1; isFunc[8 * size + 7] = 1; isFunc[8 * size + 8] = 1;
@@ -5012,7 +5028,6 @@ window.AstralEngine = (function () {
       isFunc[8 * size + (size - 1 - i)] = 1;
     }
 
-    // 放置数据位
     var dataBits = [];
     for (var c = 0; c < all.length; c++) {
       for (var b = 7; b >= 0; b--) dataBits.push((all[c] >> b) & 1);
@@ -5032,7 +5047,6 @@ window.AstralEngine = (function () {
       up = !up;
     }
 
-    // 掩码与格式信息
     function maskBit(m, x, y) {
       switch (m) {
         case 0: return (x + y) % 2 === 0;
@@ -5046,7 +5060,7 @@ window.AstralEngine = (function () {
       }
     }
     function formatBits(mask) {
-      var data = (1 << 3) | mask; // ECC L
+      var data = (1 << 3) | mask;
       var rem = data << 10;
       for (var i = 14; i >= 10; i--) {
         if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
@@ -5092,7 +5106,7 @@ window.AstralEngine = (function () {
     }
 
     var base = mod.slice();
-    var bestMask = 0, bestPenalty = Infinity, bestMod = mod;
+    var bestPenalty = Infinity, bestMod = mod;
     for (var mask = 0; mask < 8; mask++) {
       var cand = base.slice();
       for (var y = 0; y < size; y++) {
@@ -5104,13 +5118,13 @@ window.AstralEngine = (function () {
       }
       putFormat(cand, mask);
       var pen = penalty(cand);
-      if (pen < bestPenalty) { bestPenalty = pen; bestMask = mask; bestMod = cand; }
+      if (pen < bestPenalty) { bestPenalty = pen; bestMod = cand; }
     }
 
-    // 绘制到 Canvas
+    // 高分辨率绘制，长按识别更清晰
     var quiet = 4;
     var total = size + quiet * 2;
-    var cell = Math.max(4, Math.floor(176 / total));
+    var cell = Math.max(8, Math.floor(320 / total));
     var canvas = document.createElement('canvas');
     canvas.width = canvas.height = total * cell;
     var ctx = canvas.getContext('2d');
@@ -5133,12 +5147,9 @@ window.AstralEngine = (function () {
     var img = document.createElement('img');
     img.alt = '二维码';
     img.src = dataUrl;
-    img.style.display = 'block';
-    img.style.width = '176px';
-    img.style.height = '176px';
     box.appendChild(img);
   } catch (e) {
-    box.innerHTML = '<div style="font-size:12px;color:#333;padding:8px;">二维码生成失败，请直接复制链接分享</div>';
+    box.innerHTML = '<div style="font-size:12px;color:#333;padding:8px;">二维码生成失败</div>';
   }
 })();
 </body>
