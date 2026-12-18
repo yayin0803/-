@@ -4722,7 +4722,7 @@ window.AstralEngine = (function () {
 })();
 
 </script>
-  <!-- ================= 网页内嵌二维码卡片 ================= -->
+<!-- ================= 纯本地二维码卡片（无外部请求） ================= -->
 <style>
   #qr-fab {
     position: fixed;
@@ -4732,8 +4732,8 @@ window.AstralEngine = (function () {
     display: none;
     align-items: center;
     gap: 6px;
-    background: rgba(8, 28, 42, 0.82);
-    border: 1px solid rgba(160, 230, 210, 0.6);
+    background: rgba(8, 28, 42, 0.85);
+    border: 1px solid rgba(160, 230, 210, 0.65);
     color: #e6fff7;
     padding: 8px 14px;
     border-radius: 999px;
@@ -4748,7 +4748,7 @@ window.AstralEngine = (function () {
     bottom: 16px;
     z-index: 2147483001;
     width: 230px;
-    background: rgba(255, 252, 246, 0.96);
+    background: rgba(255, 252, 246, 0.97);
     border: 1px solid rgba(255, 215, 140, 0.85);
     border-radius: 20px;
     padding: 14px 14px 12px;
@@ -4779,11 +4779,25 @@ window.AstralEngine = (function () {
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    padding: 6px;
+    padding: 4px;
   }
-  #qrcodeBox img, #qrcodeBox canvas {
-    max-width: 100%;
-    max-height: 100%;
+  /* 强制覆盖 astral-noel 可能存在的全局 canvas/img 样式 */
+  #qrcodeBox img,
+  #qrcodeBox canvas,
+  #qrcodeBox svg {
+    display: block !important;
+    position: static !important;
+    width: 176px !important;
+    height: 176px !important;
+    max-width: 176px !important;
+    max-height: 176px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    inset: auto !important;
+    z-index: 10 !important;
+    pointer-events: auto !important;
+    image-rendering: pixelated;
+    background: #fff;
   }
   #qr-panel .qr-tip {
     font-size: 11px;
@@ -4804,14 +4818,8 @@ window.AstralEngine = (function () {
     font-size: 12px;
     cursor: pointer;
   }
-  #qr-copy {
-    background: #ffe3b8;
-    color: #7a4212;
-  }
-  #qr-close {
-    background: #e9eef0;
-    color: #334;
-  }
+  #qr-copy { background: #ffe3b8; color: #7a4212; }
+  #qr-close { background: #e9eef0; color: #334; }
 </style>
 
 <button id="qr-fab">📱 分享二维码</button>
@@ -4828,17 +4836,13 @@ window.AstralEngine = (function () {
 
 <script>
 (function () {
-  // 你的网站地址
   var TARGET_URL = 'https://yayin0803.github.io/-/';
 
   var panel = document.getElementById('qr-panel');
   var box = document.getElementById('qrcodeBox');
   var fab = document.getElementById('qr-fab');
 
-  function isMobile() {
-    return window.innerWidth < 768;
-  }
-
+  function isMobile() { return window.innerWidth < 768; }
   if (isMobile()) {
     fab.style.display = 'flex';
     panel.classList.add('hidden');
@@ -4847,13 +4851,8 @@ window.AstralEngine = (function () {
     panel.classList.remove('hidden');
   }
 
-  fab.addEventListener('click', function () {
-    panel.classList.toggle('hidden');
-  });
-
-  document.getElementById('qr-close').addEventListener('click', function () {
-    panel.classList.add('hidden');
-  });
+  fab.addEventListener('click', function () { panel.classList.toggle('hidden'); });
+  document.getElementById('qr-close').addEventListener('click', function () { panel.classList.add('hidden'); });
 
   document.getElementById('qr-copy').addEventListener('click', function () {
     var btn = this;
@@ -4874,33 +4873,273 @@ window.AstralEngine = (function () {
     }
   });
 
-  function renderFallbackImg() {
+  // ================= 纯本地 QR 生成器（不请求任何外部网络） =================
+  function generateQR(text) {
+    var bytes = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) bytes.push(192 | (c >> 6), 128 | (c & 63));
+      else bytes.push(224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63));
+    }
+
+    // 版本 1~5（ECC L），足够容纳普通网址
+    var CAP = [0, 17, 32, 53, 78, 106];
+    var VER = [
+      null,
+      { size: 21, data: 19, ecc: 7 },
+      { size: 25, data: 34, ecc: 10 },
+      { size: 29, data: 55, ecc: 15 },
+      { size: 33, data: 80, ecc: 20 },
+      { size: 37, data: 108, ecc: 26 }
+    ];
+    var ver = 1;
+    while (ver < 5 && bytes.length > CAP[ver]) ver++;
+    var v = VER[ver];
+    var size = v.size;
+
+    // GF(256)
+    var EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+      EXP[i] = x; LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (var i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    function mul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+
+    function rsGen(deg) {
+      var poly = [1];
+      for (var i = 0; i < deg; i++) {
+        var next = new Array(poly.length + 1).fill(0);
+        for (var j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= mul(poly[j], EXP[i]);
+        }
+        poly = next;
+      }
+      return poly;
+    }
+    function rsCompute(data, eccLen) {
+      var gen = rsGen(eccLen);
+      var res = new Array(eccLen).fill(0);
+      for (var i = 0; i < data.length; i++) {
+        var factor = data[i] ^ res[0];
+        res.shift(); res.push(0);
+        for (var j = 0; j < eccLen; j++) res[j] ^= mul(gen[j + 1], factor);
+      }
+      return res;
+    }
+
+    // 数据位
+    var bits = [];
+    function pushBits(val, len) {
+      for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+    }
+    pushBits(4, 4);              // 字节模式
+    pushBits(bytes.length, 8);   // 长度
+    for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+    var maxBits = v.data * 8;
+    for (var i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    var codewords = [];
+    for (var i = 0; i < bits.length; i += 8) {
+      var val = 0;
+      for (var j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
+      codewords.push(val);
+    }
+    var pad = true;
+    while (codewords.length < v.data) {
+      codewords.push(pad ? 0xEC : 0x11);
+      pad = !pad;
+    }
+    var ecc = rsCompute(codewords, v.ecc);
+    var all = codewords.concat(ecc);
+
+    // 矩阵初始化
+    var mod = new Uint8Array(size * size);
+    var isFunc = new Uint8Array(size * size);
+    function setFunc(px, py, dark) {
+      if (px < 0 || py < 0 || px >= size || py >= size) return;
+      mod[py * size + px] = dark ? 1 : 0;
+      isFunc[py * size + px] = 1;
+    }
+
+    // 定位图形
+    function finder(x0, y0) {
+      for (var dy = -1; dy <= 7; dy++) {
+        for (var dx = -1; dx <= 7; dx++) {
+          var px = x0 + dx, py = y0 + dy;
+          if (px < 0 || py < 0 || px >= size || py >= size) continue;
+          var inner = dx >= 0 && dx <= 6 && dy >= 0 && dy <= 6;
+          var dark = inner && (dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4));
+          setFunc(px, py, dark);
+        }
+      }
+    }
+    finder(0, 0); finder(size - 7, 0); finder(0, size - 7);
+
+    // 时序图形
+    for (var i = 8; i < size - 8; i++) {
+      setFunc(i, 6, i % 2 === 0);
+      setFunc(6, i, i % 2 === 0);
+    }
+
+    // 对齐图形
+    var alignPos = [null, [], [6, 18], [6, 22], [6, 26], [6, 30]];
+    var apos = alignPos[ver];
+    for (var ai = 0; ai < apos.length; ai++) {
+      for (var aj = 0; aj < apos.length; aj++) {
+        var ax = apos[ai], ay = apos[aj];
+        if ((ax <= 8 && ay <= 8) || (ax <= 8 && ay >= size - 8) || (ax >= size - 8 && ay <= 8)) continue;
+        for (var dy = -2; dy <= 2; dy++) {
+          for (var dx = -2; dx <= 2; dx++) {
+            var d = Math.max(Math.abs(dx), Math.abs(dy));
+            setFunc(ax + dx, ay + dy, d !== 1);
+          }
+        }
+      }
+    }
+
+    // 暗模块与格式区预留
+    setFunc(8, size - 8, true);
+    for (var i = 0; i <= 5; i++) { isFunc[i * size + 8] = 1; isFunc[8 * size + i] = 1; }
+    isFunc[7 * size + 8] = 1; isFunc[8 * size + 7] = 1; isFunc[8 * size + 8] = 1;
+    for (var i = 0; i < 8; i++) {
+      isFunc[(size - 1 - i) * size + 8] = 1;
+      isFunc[8 * size + (size - 1 - i)] = 1;
+    }
+
+    // 放置数据位
+    var dataBits = [];
+    for (var c = 0; c < all.length; c++) {
+      for (var b = 7; b >= 0; b--) dataBits.push((all[c] >> b) & 1);
+    }
+    var bitIdx = 0, up = true;
+    for (var col = size - 1; col >= 1; col -= 2) {
+      if (col === 6) col = 5;
+      for (var step = 0; step < size; step++) {
+        var row = up ? (size - 1 - step) : step;
+        for (var dx = 0; dx < 2; dx++) {
+          var cx = col - dx;
+          if (!isFunc[row * size + cx]) {
+            mod[row * size + cx] = bitIdx < dataBits.length ? dataBits[bitIdx++] : 0;
+          }
+        }
+      }
+      up = !up;
+    }
+
+    // 掩码与格式信息
+    function maskBit(m, x, y) {
+      switch (m) {
+        case 0: return (x + y) % 2 === 0;
+        case 1: return y % 2 === 0;
+        case 2: return x % 3 === 0;
+        case 3: return (x + y) % 3 === 0;
+        case 4: return (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0;
+        case 5: return ((x * y) % 2) + ((x * y) % 3) === 0;
+        case 6: return (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
+        case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+      }
+    }
+    function formatBits(mask) {
+      var data = (1 << 3) | mask; // ECC L
+      var rem = data << 10;
+      for (var i = 14; i >= 10; i--) {
+        if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+      }
+      return ((data << 10) | rem) ^ 0x5412;
+    }
+    function putFormat(m, mask) {
+      var fb = formatBits(mask);
+      for (var i = 0; i < 15; i++) {
+        var dark = ((fb >> i) & 1) === 1;
+        if (i < 6) m[i * size + 8] = dark ? 1 : 0;
+        else if (i < 8) m[(i + 1) * size + 8] = dark ? 1 : 0;
+        else m[(size - 15 + i) * size + 8] = dark ? 1 : 0;
+
+        if (i < 8) m[8 * size + (size - 1 - i)] = dark ? 1 : 0;
+        else if (i === 8) m[8 * size + 7] = dark ? 1 : 0;
+        else m[8 * size + (14 - i)] = dark ? 1 : 0;
+      }
+    }
+    function penalty(m) {
+      var p = 0;
+      for (var y = 0; y < size; y++) {
+        var run = 1;
+        for (var x = 1; x < size; x++) {
+          if (m[y * size + x] === m[y * size + x - 1]) { run++; if (run === 5) p += 3; else if (run > 5) p += 1; }
+          else run = 1;
+        }
+      }
+      for (var x = 0; x < size; x++) {
+        var run = 1;
+        for (var y = 1; y < size; y++) {
+          if (m[y * size + x] === m[(y - 1) * size + x]) { run++; if (run === 5) p += 3; else if (run > 5) p += 1; }
+          else run = 1;
+        }
+      }
+      for (var y = 0; y < size - 1; y++) {
+        for (var x = 0; x < size - 1; x++) {
+          var v0 = m[y * size + x];
+          if (v0 === m[y * size + x + 1] && v0 === m[(y + 1) * size + x] && v0 === m[(y + 1) * size + x + 1]) p += 3;
+        }
+      }
+      return p;
+    }
+
+    var base = mod.slice();
+    var bestMask = 0, bestPenalty = Infinity, bestMod = mod;
+    for (var mask = 0; mask < 8; mask++) {
+      var cand = base.slice();
+      for (var y = 0; y < size; y++) {
+        for (var x = 0; x < size; x++) {
+          if (!isFunc[y * size + x] && maskBit(mask, x, y)) {
+            cand[y * size + x] ^= 1;
+          }
+        }
+      }
+      putFormat(cand, mask);
+      var pen = penalty(cand);
+      if (pen < bestPenalty) { bestPenalty = pen; bestMask = mask; bestMod = cand; }
+    }
+
+    // 绘制到 Canvas
+    var quiet = 4;
+    var total = size + quiet * 2;
+    var cell = Math.max(4, Math.floor(176 / total));
+    var canvas = document.createElement('canvas');
+    canvas.width = canvas.height = total * cell;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0b2a32';
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        if (bestMod[y * size + x]) {
+          ctx.fillRect((x + quiet) * cell, (y + quiet) * cell, cell, cell);
+        }
+      }
+    }
+    return canvas.toDataURL('image/png');
+  }
+
+  try {
+    var dataUrl = generateQR(TARGET_URL);
     box.innerHTML = '';
     var img = document.createElement('img');
     img.alt = '二维码';
-    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=' + encodeURIComponent(TARGET_URL);
+    img.src = dataUrl;
+    img.style.display = 'block';
+    img.style.width = '176px';
+    img.style.height = '176px';
     box.appendChild(img);
+  } catch (e) {
+    box.innerHTML = '<div style="font-size:12px;color:#333;padding:8px;">二维码生成失败，请直接复制链接分享</div>';
   }
-
-  var script = document.createElement('script');
-  script.src = 'https://cdn.bootcdn.net/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-  script.onload = function () {
-    try {
-      box.innerHTML = '';
-      new QRCode(box, {
-        text: TARGET_URL,
-        width: 180,
-        height: 180,
-        colorDark: '#0b2a32',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.M
-      });
-    } catch (e) {
-      renderFallbackImg();
-    }
-  };
-  script.onerror = renderFallbackImg;
-  document.head.appendChild(script);
 })();
 </body>
 </html>
