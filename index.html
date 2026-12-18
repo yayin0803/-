@@ -4722,7 +4722,7 @@ window.AstralEngine = (function () {
 })();
 
 </script>
-<!-- ================= 黑屏前页 + 居中本地二维码（无外网依赖） ================= -->
+<!-- ================= 黑屏前页 + 居中二维码（直接画布显示） ================= -->
 <style>
   #qr-splash {
     position: fixed !important;
@@ -4763,17 +4763,16 @@ window.AstralEngine = (function () {
   #qr-splash-box {
     width: min(68vw, 244px);
     height: min(68vw, 244px);
-    background: #ffffff;
+    background: #ffffff !important;
     border-radius: 18px;
     padding: 12px;
     box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     box-shadow: 0 0 42px rgba(110, 255, 200, 0.28);
     overflow: hidden;
   }
-  #qr-splash-box img,
   #qr-splash-box canvas {
     display: block !important;
     width: 100% !important;
@@ -4783,8 +4782,10 @@ window.AstralEngine = (function () {
     position: static !important;
     opacity: 1 !important;
     visibility: visible !important;
+    transform: none !important;
+    z-index: 10 !important;
+    background: #ffffff !important;
     image-rendering: pixelated;
-    background: #ffffff;
   }
   #qr-splash .splash-title {
     margin-top: 22px;
@@ -4826,7 +4827,7 @@ window.AstralEngine = (function () {
   }
 </style>
 
-<div id="qr-splash" style="position:fixed;inset:0;background:#000;z-index:2147483647;display:flex;align-items:center;justify-content:center;">
+<div id="qr-splash">
   <div class="splash-inner">
     <div class="splash-tag">MERRY CHRISTMAS</div>
     <div id="qr-splash-box"></div>
@@ -4848,25 +4849,27 @@ window.AstralEngine = (function () {
 
   function enterTree(e) {
     if (e && e.stopPropagation) e.stopPropagation();
-    if (e && e.preventDefault) e.preventDefault();
     if (!entered) {
       entered = true;
       setTimeout(function () {
         splash.classList.add('fade-out');
         reopenBtn.style.display = 'flex';
-      }, 320);
+      }, 300);
     } else {
       splash.classList.add('fade-out');
       reopenBtn.style.display = 'flex';
     }
   }
 
-  // 拦截黑屏页事件，防止误触底层圣诞树
-  ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (evt) {
+  ['pointerdown', 'mousedown', 'touchstart'].forEach(function (evt) {
     splash.addEventListener(evt, function (e) {
       e.stopPropagation();
-      if (evt === 'click') enterTree(e);
-    }, { passive: false });
+    }, { passive: true });
+  });
+
+  splash.addEventListener('click', function (e) {
+    e.stopPropagation();
+    enterTree(e);
   });
 
   reopenBtn.addEventListener('click', function (e) {
@@ -4875,8 +4878,7 @@ window.AstralEngine = (function () {
     splash.classList.remove('fade-out');
   });
 
-  // ---------- 纯本地 QR 生成（零外部请求） ----------
-  function generateQR(text) {
+  function generateQRCanvas(text) {
     var bytes = [];
     for (var i = 0; i < text.length; i++) {
       var c = text.charCodeAt(i);
@@ -4921,6 +4923,7 @@ window.AstralEngine = (function () {
       }
       return poly;
     }
+
     function rsCompute(data, eccLen) {
       var gen = rsGen(eccLen);
       var res = new Array(eccLen).fill(0);
@@ -4936,6 +4939,7 @@ window.AstralEngine = (function () {
     function pushBits(val, len) {
       for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
     }
+
     pushBits(4, 4);
     pushBits(bytes.length, 8);
     for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
@@ -4959,6 +4963,7 @@ window.AstralEngine = (function () {
 
     var mod = new Uint8Array(size * size);
     var isFunc = new Uint8Array(size * size);
+
     function setFunc(px, py, dark) {
       if (px < 0 || py < 0 || px >= size || py >= size) return;
       mod[py * size + px] = dark ? 1 : 0;
@@ -5010,6 +5015,7 @@ window.AstralEngine = (function () {
     for (var c = 0; c < all.length; c++) {
       for (var b = 7; b >= 0; b--) dataBits.push((all[c] >> b) & 1);
     }
+
     var bitIdx = 0, up = true;
     for (var col = size - 1; col >= 1; col -= 2) {
       if (col === 6) col = 5;
@@ -5037,6 +5043,7 @@ window.AstralEngine = (function () {
         case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
       }
     }
+
     function formatBits(mask) {
       var data = (1 << 3) | mask;
       var rem = data << 10;
@@ -5045,6 +5052,7 @@ window.AstralEngine = (function () {
       }
       return ((data << 10) | rem) ^ 0x5412;
     }
+
     function putFormat(m, mask) {
       var fb = formatBits(mask);
       for (var i = 0; i < 15; i++) {
@@ -5058,6 +5066,7 @@ window.AstralEngine = (function () {
         else m[8 * size + (14 - i)] = dark ? 1 : 0;
       }
     }
+
     function penalty(m) {
       var p = 0;
       for (var y = 0; y < size; y++) {
@@ -5104,6 +5113,10 @@ window.AstralEngine = (function () {
     var cell = Math.max(8, Math.floor(320 / total));
     var canvas = document.createElement('canvas');
     canvas.width = canvas.height = total * cell;
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.display = 'block';
+
     var ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -5115,19 +5128,18 @@ window.AstralEngine = (function () {
         }
       }
     }
-    return canvas.toDataURL('image/png');
+    return canvas;
   }
 
-  try {
-    var dataUrl = generateQR(TARGET_URL);
-    box.innerHTML = '';
-    var img = document.createElement('img');
-    img.alt = '二维码';
-    img.src = dataUrl;
-    box.appendChild(img);
-  } catch (err) {
-    box.innerHTML = '<div style="color:#222;font-size:12px;padding:10px;">二维码生成失败</div>';
-  }
+  box.innerHTML = '';
+  var qrCanvas = generateQRCanvas(TARGET_URL);
+  qrCanvas.style.setProperty('display', 'block', 'important');
+  qrCanvas.style.setProperty('width', '100%', 'important');
+  qrCanvas.style.setProperty('height', '100%', 'important');
+  qrCanvas.style.setProperty('position', 'static', 'important');
+  qrCanvas.style.setProperty('opacity', '1', 'important');
+  qrCanvas.style.setProperty('visibility', 'visible', 'important');
+  box.appendChild(qrCanvas);
 })();
 </script>
 </body>
